@@ -78,16 +78,24 @@ jobs:
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
         run: node scripts/patch-gradle.mjs
 
-      - name: Garantir keystore fixa para assinatura
+      - name: Decodificar keystore fixa
         run: |
           mkdir -p ~/.android
-          if [ -n "${{ secrets.DEBUG_KEYSTORE_BASE64 }}" ]; then
-            echo "${{ secrets.DEBUG_KEYSTORE_BASE64 }}" | tr -d '[:space:]' | base64 -d > ~/.android/debug.keystore
-          elif [ ! -f ~/.android/debug.keystore ]; then
-            keytool -genkeypair -v -keystore ~/.android/debug.keystore -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug, O=Android, C=US"
+          echo "${{ secrets.DEBUG_KEYSTORE_BASE64 }}" | tr -d '[:space:]' | base64 -d > ~/.android/debug.keystore
+
+      - name: Forçar signingConfig de debug no build.gradle
+        run: |
+          if ! grep -q "android.signingConfigs.debug.storeFile" android/app/build.gradle; then
+            echo 'android.signingConfigs.debug.storeFile = new File(System.getProperty("user.home") + "/.android/debug.keystore")' >> android/app/build.gradle
+            echo 'android.signingConfigs.debug.storePassword = "android"' >> android/app/build.gradle
+            echo 'android.signingConfigs.debug.keyAlias = "androiddebugkey"' >> android/app/build.gradle
+            echo 'android.signingConfigs.debug.keyPassword = "android"' >> android/app/build.gradle
+            echo 'android.buildTypes.debug.signingConfig = android.signingConfigs.debug' >> android/app/build.gradle
           fi
-          keytool -list -keystore ~/.android/debug.keystore -storepass android | grep -E "Alias|SHA256" || true
-          ls -la ~/.android/debug.keystore
+
+      - name: Atualizar versionCode com GITHUB_RUN_NUMBER
+        run: |
+          sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/" android/app/build.gradle
 
       - name: Compilar o APK
         working-directory: android
