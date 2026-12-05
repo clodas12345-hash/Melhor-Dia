@@ -784,38 +784,7 @@ export default function App() {
             />
           </div>
 
-          {/* Painel de Depuração e Teste de Notificações Locais (Android 13+) */}
-          <div className="w-full bg-[#111114]/90 border border-white/10 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-lg">
-            <div className="flex items-center gap-2.5 text-xs">
-              <Bell className={`w-4 h-4 shrink-0 ${notifPermStatus === 'granted' ? 'text-emerald-400' : 'text-amber-400'}`} />
-              <span className="text-slate-300 font-medium">
-                Permissão de Notificação:{' '}
-                <strong className={`px-2 py-0.5 rounded-md font-mono text-[11px] uppercase ${
-                  notifPermStatus === 'granted'
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                    : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
-                }`}>
-                  {notifPermStatus}
-                </strong>
-              </span>
-            </div>
 
-            <div className="flex flex-col sm:flex-row items-center gap-2 w-full sm:w-auto">
-              <button
-                onClick={handleTestNotification}
-                className="w-full sm:w-auto px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-xs rounded-xl shadow-md shadow-purple-500/20 transition cursor-pointer flex items-center justify-center gap-1.5"
-              >
-                <Bell className="w-3.5 h-3.5" />
-                <span>Testar notificação</span>
-              </button>
-            </div>
-          </div>
-
-          {notifFeedback && (
-            <div className="w-full text-center text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-xl py-2 px-3">
-              {notifFeedback}
-            </div>
-          )}
 
           {/* Sparkles / Info Pill */}
           <div className="text-center">
