@@ -24,17 +24,19 @@ jobs:
           java-version: '21'
 
       - name: Configurar e validar keystore fixa para assinatura
+        env:
+          KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_BASE64 || secrets.ANDROID_KEYSTORE_BASE64 || secrets.KEYSTORE_BASE64 || secrets.MELHORDIA_KEYSTORE_BASE64 || vars.DEBUG_KEYSTORE_BASE64 }}
         run: |
           mkdir -p ~/.android
           rm -f ~/.android/debug.keystore ~/.android/raw.keystore ~/.android/raw2.keystore
 
-          if [ -z "${{ secrets.DEBUG_KEYSTORE_BASE64 }}" ]; then
-            echo "❌ ERRO: O segredo DEBUG_KEYSTORE_BASE64 não está definido no repositório GitHub (Settings > Secrets and variables > Actions)."
-            echo "Sem ele, cada build teria uma assinatura diferente e nunca atualizaria por cima."
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "❌ ERRO: Nenhum segredo de keystore (DEBUG_KEYSTORE_BASE64) foi encontrado em Repository secrets nem em Variables."
+            echo "Abra no GitHub: Settings > Secrets and variables > Actions > aba Secrets > Repository secrets > New repository secret."
             exit 1
           fi
 
-          echo "${{ secrets.DEBUG_KEYSTORE_BASE64 }}" | tr -d '[:space:]' | base64 -d > ~/.android/raw.keystore
+          printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > ~/.android/raw.keystore
 
           # Se o conteúdo foi codificado em base64 duas vezes, decodifica a segunda camada
           if ! keytool -list -keystore ~/.android/raw.keystore -storepass android >/dev/null 2>&1 && \
