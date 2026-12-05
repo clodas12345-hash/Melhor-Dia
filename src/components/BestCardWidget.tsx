@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, CreditCard as CardIcon, Calendar, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, CreditCard as CardIcon, Calendar, CheckCircle2, ChevronDown, ChevronUp } from 'lucide-react';
 import { CreditCard } from '../types';
 import { BankLogo } from './BankLogo';
 import { motion } from 'motion/react';
@@ -64,6 +64,7 @@ const getCardStyle = (name: string, segment?: string) => {
 export const BestCardWidget: React.FC<BestCardWidgetProps> = ({ creditCards, onOpenManage }) => {
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [hoveredCardId, setHoveredCardId] = useState<string | null>(null);
+  const [isDetailsExpanded, setIsDetailsExpanded] = useState<boolean>(false);
   const [queryDate, setQueryDate] = useState<string>(() => {
     const now = new Date();
     const year = now.getFullYear();
@@ -164,59 +165,81 @@ export const BestCardWidget: React.FC<BestCardWidgetProps> = ({ creditCards, onO
         </button>
       </div>
 
-      {/* Date Picker Bar */}
-      <div className="mb-4 bg-black/60 border border-white/10 rounded-2xl p-3 flex flex-col gap-2.5 backdrop-blur-md">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-medium text-slate-200">Escolha a data da compra:</span>
-          <div className="flex items-center gap-1.5 bg-slate-900 border border-white/20 rounded-xl px-2.5 py-1.5">
+      {/* Date Picker & Details Collapsible Bar */}
+      <div className="mb-4 flex flex-col gap-2">
+        <button
+          type="button"
+          onClick={() => setIsDetailsExpanded(!isDetailsExpanded)}
+          className="w-full bg-black/60 hover:bg-black/80 border border-white/10 rounded-2xl p-3 flex items-center justify-between text-xs font-semibold text-slate-200 transition cursor-pointer"
+        >
+          <div className="flex items-center gap-2">
             <Calendar className="w-4 h-4 text-purple-400" />
-            <input
-              type="date"
-              value={queryDate}
-              onChange={(e) => e.target.value && setQueryDate(e.target.value)}
-              className="bg-transparent text-white text-xs font-bold focus:outline-none cursor-pointer"
-            />
+            <span>Simulação de Data e Status Detalhado</span>
           </div>
-        </div>
+          <div className="flex items-center gap-1.5 text-purple-300">
+            <span className="text-[11px]">{isDetailsExpanded ? 'Recolher' : 'Expandir'}</span>
+            {isDetailsExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </div>
+        </button>
 
-        {bestCard && bestDetails && (
-          <div className="text-[11px] text-slate-200 bg-white/5 px-3 py-2 rounded-xl border border-white/10 flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2">
-              <span className="text-slate-300">Melhor opção para {formatShortDate(queryDateObj)}:</span>
-              <strong className="text-white font-bold flex items-center gap-1">
-                {bestCard.name}
-                {bestCard.segment && (
-                  <span className="text-[9px] bg-purple-500/20 text-purple-300 border border-purple-500/30 px-1.5 py-0.2 rounded-full font-bold">
-                    {bestCard.segment}
+        {isDetailsExpanded && (
+          <div className="space-y-3 animate-fadeIn pt-1">
+            {/* Date Picker Bar */}
+            <div className="bg-black/60 border border-white/10 rounded-2xl p-3 flex flex-col gap-2.5 backdrop-blur-md">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-slate-200">Escolha a data da compra:</span>
+                <div className="flex items-center gap-1.5 bg-slate-900 border border-white/20 rounded-xl px-2.5 py-1.5">
+                  <Calendar className="w-4 h-4 text-purple-400" />
+                  <input
+                    type="date"
+                    value={queryDate}
+                    onChange={(e) => e.target.value && setQueryDate(e.target.value)}
+                    className="bg-transparent text-white text-xs font-bold focus:outline-none cursor-pointer"
+                  />
+                </div>
+              </div>
+
+              {bestCard && bestDetails && (
+                <div className="text-[11px] text-slate-200 bg-white/5 px-3 py-2 rounded-xl border border-white/10 flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <span className="text-slate-300">Melhor opção para {formatShortDate(queryDateObj)}:</span>
+                    <strong className="text-white font-bold flex items-center gap-1">
+                      {bestCard.name}
+                      {bestCard.segment && (
+                        <span className="text-[9px] bg-purple-500/20 text-purple-300 border border-purple-500/30 px-1.5 py-0.2 rounded-full font-bold">
+                          {bestCard.segment}
+                        </span>
+                      )}
+                    </strong>
+                  </div>
+                  <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-md border border-emerald-500/30 font-semibold whitespace-nowrap">
+                    Fecha dia {bestCard.bestDay} · Vence dia {bestDetails.dueDay}
                   </span>
-                )}
-              </strong>
+                </div>
+              )}
             </div>
-            <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-md border border-emerald-500/30 font-semibold whitespace-nowrap">
-              Fecha dia {bestCard.bestDay} · Vence dia {bestDetails.dueDay}
-            </span>
+
+            {/* Informações de Status e Prazo */}
+            {cardToDisplay && currentDetails && (
+              <div className="bg-black/70 border border-white/15 rounded-2xl p-3.5 sm:p-4 backdrop-blur-md flex flex-col gap-1.5 shadow-xl transition-all">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                    Status para <strong className="text-purple-300 font-bold">{cardToDisplay.name}</strong>:
+                  </span>
+                  <span className="text-xs font-black text-emerald-300 bg-emerald-500/20 px-3 py-1 rounded-xl border border-emerald-500/30 whitespace-nowrap">
+                    {currentDetails.isEstimatedDueDay ? 'Prazo est. ~' : 'Prazo real: '}
+                    {currentDetails.daysToPay} {currentDetails.daysToPay === 1 ? 'dia' : 'dias'}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-200 font-medium leading-relaxed">
+                  {currentDetails.statusText}
+                </p>
+              </div>
+            )}
           </div>
         )}
       </div>
-
-      {/* Informações de Status e Prazo (Posicionado com espaço garantido e independente, NUNCA sobreposto) */}
-      {cardToDisplay && currentDetails && (
-        <div className="mb-4 bg-black/70 border border-white/15 rounded-2xl p-3.5 sm:p-4 backdrop-blur-md flex flex-col gap-1.5 shadow-xl transition-all">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-              Status para <strong className="text-purple-300 font-bold">{cardToDisplay.name}</strong>:
-            </span>
-            <span className="text-xs font-black text-emerald-300 bg-emerald-500/20 px-3 py-1 rounded-xl border border-emerald-500/30 whitespace-nowrap">
-              {currentDetails.isEstimatedDueDay ? 'Prazo est. ~' : 'Prazo real: '}
-              {currentDetails.daysToPay} {currentDetails.daysToPay === 1 ? 'dia' : 'dias'}
-            </span>
-          </div>
-          <p className="text-xs text-slate-200 font-medium leading-relaxed">
-            {currentDetails.statusText}
-          </p>
-        </div>
-      )}
 
       {/* Main Content Area - Formato de Carteira (Wallet Stack) */}
       <div className="relative w-full flex flex-col">

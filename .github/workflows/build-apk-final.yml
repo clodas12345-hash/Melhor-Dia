@@ -17,24 +17,60 @@ jobs:
         with:
           node-version: 22
 
-      - name: Configurar keystore fixa para assinatura
-        run: |
-          mkdir -p ~/.android
-          if [ -n "${{ secrets.DEBUG_KEYSTORE_BASE64 }}" ]; then
-            echo "✅ Usando keystore fixa do segredo DEBUG_KEYSTORE_BASE64"
-            echo "${{ secrets.DEBUG_KEYSTORE_BASE64 }}" | tr -d '[:space:]' | base64 -d > ~/.android/debug.keystore
-            keytool -importkeystore -srckeystore ~/.android/debug.keystore -srcstoretype PKCS12 -srcstorepass android -destkeystore ~/.android/debug_jks.keystore -deststoretype JKS -deststorepass android -destkeypass android -noprompt 2>/dev/null && mv ~/.android/debug_jks.keystore ~/.android/debug.keystore || true
-          else
-            echo "⚠️ AVISO: Segredo DEBUG_KEYSTORE_BASE64 não encontrado! Gerando JKS padrão."
-            keytool -genkeypair -v -keystore ~/.android/debug.keystore -storetype JKS -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug, O=Android, C=US"
-          fi
-          ls -la ~/.android/debug.keystore
-
       - name: Instalar Java JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '21'
+
+      - name: Configurar e validar keystore fixa para assinatura
+        run: |
+          mkdir -p ~/.android
+          rm -f ~/.android/debug.keystore ~/.android/raw.keystore ~/.android/raw2.keystore
+
+          if [ -z "${{ secrets.DEBUG_KEYSTORE_BASE64 }}" ]; then
+            echo "❌ ERRO: O segredo DEBUG_KEYSTORE_BASE64 não está definido no repositório GitHub (Settings > Secrets and variables > Actions)."
+            echo "Sem ele, cada build teria uma assinatura diferente e nunca atualizaria por cima."
+            exit 1
+          fi
+
+          echo "${{ secrets.DEBUG_KEYSTORE_BASE64 }}" | tr -d '[:space:]' | base64 -d > ~/.android/raw.keystore
+
+          # Se o conteúdo foi codificado em base64 duas vezes, decodifica a segunda camada
+          if ! keytool -list -keystore ~/.android/raw.keystore -storepass android >/dev/null 2>&1 && \
+             ! keytool -list -keystore ~/.android/raw.keystore -storepass gkdmelhordia2026 >/dev/null 2>&1; then
+            if tr -d '[:space:]' < ~/.android/raw.keystore | base64 -d > ~/.android/raw2.keystore 2>/dev/null; then
+              if keytool -list -keystore ~/.android/raw2.keystore -storepass android >/dev/null 2>&1 || \
+                 keytool -list -keystore ~/.android/raw2.keystore -storepass gkdmelhordia2026 >/dev/null 2>&1; then
+                echo "ℹ️ Keystore estava em base64 duplo; camada extra decodificada."
+                mv ~/.android/raw2.keystore ~/.android/raw.keystore
+              fi
+            fi
+          fi
+
+          if keytool -list -keystore ~/.android/raw.keystore -storepass android -alias androiddebugkey >/dev/null 2>&1; then
+            echo "✅ Keystore fixa validada (alias androiddebugkey)."
+            keytool -importkeystore \
+              -srckeystore ~/.android/raw.keystore -srcstorepass android -srcalias androiddebugkey -srckeypass android \
+              -destkeystore ~/.android/debug.keystore -deststoretype JKS -deststorepass android -destalias androiddebugkey -destkeypass android \
+              -noprompt >/dev/null 2>&1 || cp ~/.android/raw.keystore ~/.android/debug.keystore
+          elif keytool -list -keystore ~/.android/raw.keystore -storepass gkdmelhordia2026 -alias android >/dev/null 2>&1; then
+            echo "✅ Keystore fixa validada (alias android) e normalizada para debug.keystore mantendo a mesma assinatura."
+            keytool -importkeystore \
+              -srckeystore ~/.android/raw.keystore -srcstorepass gkdmelhordia2026 -srcalias android -srckeypass gkdmelhordia2026 \
+              -destkeystore ~/.android/debug.keystore -deststoretype JKS -deststorepass android -destalias androiddebugkey -destkeypass android \
+              -noprompt
+          else
+            echo "❌ ERRO: O segredo DEBUG_KEYSTORE_BASE64 está corrompido ou usa senha/alias diferente do esperado."
+            echo "Tamanho decodificado: $(wc -c < ~/.android/raw.keystore) bytes"
+            file ~/.android/raw.keystore || true
+            echo "Gere novamente a keystore (alias androiddebugkey, senha android) e atualize o segredo DEBUG_KEYSTORE_BASE64 no GitHub."
+            exit 1
+          fi
+
+          rm -f ~/.android/raw.keystore ~/.android/raw2.keystore
+          echo "=== Fingerprint SHA-256 da keystore fixa ==="
+          keytool -list -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -i "SHA-256\|SHA256" || true
 
       - name: Instalar dependências do projeto
         run: npm install --legacy-peer-deps
@@ -77,10 +113,6 @@ jobs:
         env:
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
         run: node scripts/patch-gradle.mjs
-
-
-
-
 
       - name: Atualizar versionCode com GITHUB_RUN_NUMBER
         run: |
