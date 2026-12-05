@@ -23,9 +23,10 @@ jobs:
           if [ -n "${{ secrets.DEBUG_KEYSTORE_BASE64 }}" ]; then
             echo "✅ Usando keystore fixa do segredo DEBUG_KEYSTORE_BASE64"
             echo "${{ secrets.DEBUG_KEYSTORE_BASE64 }}" | tr -d '[:space:]' | base64 -d > ~/.android/debug.keystore
+            keytool -importkeystore -srckeystore ~/.android/debug.keystore -srcstoretype PKCS12 -srcstorepass android -destkeystore ~/.android/debug_jks.keystore -deststoretype JKS -deststorepass android -destkeypass android -noprompt 2>/dev/null && mv ~/.android/debug_jks.keystore ~/.android/debug.keystore || true
           else
             echo "⚠️ AVISO: Segredo DEBUG_KEYSTORE_BASE64 não encontrado! Gerando keystore temporária (updates por cima exigirão DEBUG_KEYSTORE_BASE64)."
-            keytool -genkeypair -v -keystore ~/.android/debug.keystore -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug, O=Android, C=US"
+            keytool -genkeypair -v -keystore ~/.android/debug.keystore -storetype JKS -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug, O=Android, C=US"
           fi
           echo "Tamanho do arquivo de keystore:"
           ls -la ~/.android/debug.keystore
@@ -82,6 +83,7 @@ jobs:
         run: |
           mkdir -p ~/.android
           echo "${{ secrets.DEBUG_KEYSTORE_BASE64 }}" | tr -d '[:space:]' | base64 -d > ~/.android/debug.keystore
+          keytool -importkeystore -srckeystore ~/.android/debug.keystore -srcstoretype PKCS12 -srcstorepass android -destkeystore ~/.android/debug_jks.keystore -deststoretype JKS -deststorepass android -destkeypass android -noprompt 2>/dev/null && mv ~/.android/debug_jks.keystore ~/.android/debug.keystore || true
 
       - name: Forçar signingConfig de debug no build.gradle
         run: |
