@@ -85,15 +85,7 @@ jobs:
           echo "${{ secrets.DEBUG_KEYSTORE_BASE64 }}" | tr -d '[:space:]' | base64 -d > ~/.android/debug.keystore
           keytool -importkeystore -srckeystore ~/.android/debug.keystore -srcstoretype PKCS12 -srcstorepass android -destkeystore ~/.android/debug_jks.keystore -deststoretype JKS -deststorepass android -destkeypass android -noprompt 2>/dev/null && mv ~/.android/debug_jks.keystore ~/.android/debug.keystore || true
 
-      - name: Forçar signingConfig de debug no build.gradle
-        run: |
-          if ! grep -q "android.signingConfigs.debug.storeFile" android/app/build.gradle; then
-            echo 'android.signingConfigs.debug.storeFile = new File(System.getProperty("user.home") + "/.android/debug.keystore")' >> android/app/build.gradle
-            echo 'android.signingConfigs.debug.storePassword = "android"' >> android/app/build.gradle
-            echo 'android.signingConfigs.debug.keyAlias = "androiddebugkey"' >> android/app/build.gradle
-            echo 'android.signingConfigs.debug.keyPassword = "android"' >> android/app/build.gradle
-            echo 'android.buildTypes.debug.signingConfig = android.signingConfigs.debug' >> android/app/build.gradle
-          fi
+
 
       - name: Atualizar versionCode com GITHUB_RUN_NUMBER
         run: |

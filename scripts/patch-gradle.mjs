@@ -32,10 +32,11 @@ configurations.all {
 `;
 }
 
-// 4. Configure fixed signingConfigs.debug (~/.android/debug.keystore) and apply to buildTypes.debug
-if (!content.includes('signingConfigs.debug') && !content.includes('android.signingConfigs.debug.storeFile')) {
-  content += `
-android {
+// 4. Configure fixed signingConfigs.debug (~/.android/debug.keystore) and apply to buildTypes.debug inside android { ... }
+if (!content.includes('signingConfigs')) {
+  content = content.replace(
+    /android\s*{/,
+    `android {
     signingConfigs {
         debug {
             storeFile file(System.getProperty("user.home") + "/.android/debug.keystore")
@@ -43,14 +44,18 @@ android {
             keyAlias "androiddebugkey"
             keyPassword "android"
         }
-    }
-    buildTypes {
+    }`
+  );
+}
+
+if (!content.includes('signingConfig signingConfigs.debug')) {
+  content = content.replace(
+    /buildTypes\s*{/,
+    `buildTypes {
         debug {
             signingConfig signingConfigs.debug
-        }
-    }
-}
-`;
+        }`
+  );
 }
 
 fs.writeFileSync(gradlePath, content, 'utf8');
