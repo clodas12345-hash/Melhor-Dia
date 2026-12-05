@@ -7,6 +7,7 @@ interface PermissionsWidgetProps {
   notifSlots?: NotificationScheduleSlot[];
   onSaveNotifSlots?: (slots: NotificationScheduleSlot[]) => Promise<void> | void;
   onTestNotification?: () => Promise<void> | void;
+  testFeedback?: string | null;
 }
 
 const DEFAULT_SLOTS: NotificationScheduleSlot[] = [
@@ -21,6 +22,7 @@ export const PermissionsWidget: React.FC<PermissionsWidgetProps> = ({
   notifSlots = DEFAULT_SLOTS,
   onSaveNotifSlots,
   onTestNotification,
+  testFeedback,
 }) => {
   const [notificationStatus, setNotificationStatus] = useState<string>('default');
   const [locationStatus, setLocationStatus] = useState<string>('default');
@@ -38,26 +40,24 @@ export const PermissionsWidget: React.FC<PermissionsWidgetProps> = ({
 
   // Check initial permissions
   const updatePermissions = async () => {
+    let isNotifGranted = false;
+
     try {
       const perm = await LocalNotifications.checkPermissions();
       setNotificationStatus(perm.display);
       if (perm.display === 'granted') {
-        setLocationStatus('granted');
-        setCameraStatus('granted');
-        setMicStatus('granted');
+        isNotifGranted = true;
       }
     } catch {
       if ('Notification' in window) {
         setNotificationStatus(Notification.permission);
         if (Notification.permission === 'granted') {
-          setLocationStatus('granted');
-          setCameraStatus('granted');
-          setMicStatus('granted');
+          isNotifGranted = true;
         }
       }
     }
-    
-    if (notificationStatus === 'granted') {
+
+    if (isNotifGranted) {
       setLocationStatus('granted');
       setCameraStatus('granted');
       setMicStatus('granted');
@@ -244,15 +244,33 @@ export const PermissionsWidget: React.FC<PermissionsWidgetProps> = ({
         </button>
 
         {onTestNotification && (
-          <div className="pt-2 flex items-center justify-between gap-2 border-t border-white/5">
-            <span className="text-[11px] text-slate-400">Quer testar o pop-up imediatamente?</span>
-            <button
-              type="button"
-              onClick={() => onTestNotification()}
-              className="text-xs font-semibold text-purple-300 hover:text-white underline transition cursor-pointer whitespace-nowrap"
-            >
-              Testar em 5s
-            </button>
+          <div className="pt-2 space-y-2 border-t border-white/5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] text-slate-400">Quer testar o pop-up imediatamente?</span>
+              <button
+                type="button"
+                onClick={() => onTestNotification()}
+                className="text-xs font-semibold text-purple-300 hover:text-white underline transition cursor-pointer whitespace-nowrap"
+              >
+                Testar em 5s
+              </button>
+            </div>
+            {testFeedback && (
+              <div
+                className={`p-2.5 rounded-xl text-xs font-medium flex items-center gap-2 border animate-fadeIn ${
+                  testFeedback.toLowerCase().startsWith('erro')
+                    ? 'bg-rose-500/10 border-rose-500/20 text-rose-300'
+                    : 'bg-purple-500/10 border-purple-500/25 text-purple-200'
+                }`}
+              >
+                {testFeedback.toLowerCase().startsWith('erro') ? (
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                ) : (
+                  <CheckCircle className="w-4 h-4 shrink-0 text-purple-300" />
+                )}
+                <span>{testFeedback}</span>
+              </div>
+            )}
           </div>
         )}
 

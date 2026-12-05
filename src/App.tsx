@@ -1,17 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  CreditCard as CardIcon, 
-  HelpCircle, 
-  Sparkles, 
-  ShieldCheck, 
+import {
+  HelpCircle,
+  Sparkles,
+  ShieldCheck,
   Settings,
   MessageCircle,
-  Smartphone,
   Cloud,
   Check,
   ChevronDown,
-  Share2,
-  Bell
+  Share2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { CreditCard, NotificationScheduleSlot } from './types';
@@ -32,39 +29,6 @@ import {
   getCardPaymentDetails,
   sortCardsByBestTerm,
 } from './lib/cardCalculations';
-
-enum OperationType {
-  CREATE = 'create',
-  UPDATE = 'update',
-  DELETE = 'delete',
-  LIST = 'list',
-  GET = 'get',
-  WRITE = 'write',
-}
-
-interface FirestoreErrorInfo {
-  error: string;
-  operationType: OperationType;
-  path: string | null;
-  authInfo: {
-    userId?: string | null;
-    email?: string | null;
-  }
-}
-
-function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null) {
-  const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-    },
-    operationType,
-    path
-  }
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
-}
 
 // Initial seeds for first-time users
 const DEFAULT_CARDS: CreditCard[] = [
@@ -131,8 +95,8 @@ export default function App() {
   const [showPermissionsModal, setShowPermissionsModal] = useState(false);
   // Inicia como 'synced' porque os dados do LocalStorage já estão carregados e disponíveis imediatamente
   const [cloudStatus, setCloudStatus] = useState<'syncing' | 'synced' | 'offline'>('synced');
-  const [notifPermStatus, setNotifPermStatus] = useState<string>('checking...');
   const [notifFeedback, setNotifFeedback] = useState<string | null>(null);
+  const [shareToast, setShareToast] = useState<string | null>(null);
   const [notifSlots, setNotifSlots] = useState<NotificationScheduleSlot[]>(() => {
     const fallbackLegacyTime = (() => {
       try {
@@ -168,8 +132,19 @@ export default function App() {
     return defaults;
   });
 
+  const notifSlotsRef = useRef<NotificationScheduleSlot[]>(notifSlots);
+  useEffect(() => {
+    notifSlotsRef.current = notifSlots;
+  }, [notifSlots]);
+
   const buildMorningNotificationContent = (cards: CreditCard[], targetDate: Date, userNameOverride?: string) => {
-    const savedName = (userNameOverride ?? localStorage.getItem('gkb_user_name') ?? '').trim();
+    let storedName = '';
+    try {
+      storedName = localStorage.getItem('gkb_user_name') ?? '';
+    } catch {
+      // ignore storage errors
+    }
+    const savedName = (userNameOverride ?? storedName).trim();
     const hour = targetDate.getHours();
     let timeGreeting = 'Bom dia';
     if (hour >= 12 && hour < 18) timeGreeting = 'Boa tarde';
@@ -228,7 +203,7 @@ export default function App() {
         // ignore
       }
 
-      const slotsToUse = slotsOverride || notifSlots;
+      const slotsToUse = slotsOverride || notifSlotsRef.current;
       const activeSlots = slotsToUse.filter((s) => s.enabled && /^\d{2}:\d{2}$/.test(s.time));
       if (activeSlots.length === 0) return;
 
@@ -291,6 +266,7 @@ export default function App() {
       time: /^\d{2}:\d{2}$/.test(slot.time) ? slot.time : '06:00',
       enabled: Boolean(slot.enabled),
     }));
+    notifSlotsRef.current = normalized;
     setNotifSlots(normalized);
     try {
       localStorage.setItem('gkd_notif_times', JSON.stringify(normalized));
@@ -308,15 +284,9 @@ export default function App() {
   useEffect(() => {
     async function initLocalNotifications() {
       try {
-        const perm = await LocalNotifications.requestPermissions();
-        setNotifPermStatus(perm.display);
+        await LocalNotifications.requestPermissions();
       } catch (err) {
         console.warn('Erro ao solicitar permissão de LocalNotifications:', err);
-        if ('Notification' in window) {
-          setNotifPermStatus(Notification.permission);
-        } else {
-          setNotifPermStatus('denied');
-        }
       }
 
       try {
@@ -342,8 +312,7 @@ export default function App() {
   // 3 & 4. Função para criar canal e agendar notificação de teste personalizada em 5 segundos
   const handleTestNotification = async () => {
     try {
-      const perm = await LocalNotifications.requestPermissions();
-      setNotifPermStatus(perm.display);
+      await LocalNotifications.requestPermissions();
 
       await LocalNotifications.createChannel({
         id: 'gkd_alerta',
@@ -524,8 +493,16 @@ export default function App() {
             }
           } else {
             // Primeira vez: replica os cartões locais para a nuvem de forma silenciosa
-            const savedCards = localStorage.getItem('melhor_cartao_cards');
-            const initial = savedCards ? JSON.parse(savedCards) : DEFAULT_CARDS;
+            let initial: CreditCard[] = DEFAULT_CARDS;
+            try {
+              const savedCards = localStorage.getItem('melhor_cartao_cards');
+              if (savedCards) {
+                const parsed = JSON.parse(savedCards);
+                if (Array.isArray(parsed) && parsed.length > 0) initial = parsed;
+              }
+            } catch {
+              initial = DEFAULT_CARDS;
+            }
             const cleanInitial = initial.map(cleanCardForStorage);
             setDoc(docRef, { cards: cleanInitial, updatedAt: new Date().toISOString() }).catch(() => {});
           }
@@ -615,6 +592,11 @@ export default function App() {
     window.open(`https://wa.me/${phone}?text=${message}`, "_blank");
   };
 
+  const showToast = (message: string) => {
+    setShareToast(message);
+    setTimeout(() => setShareToast(null), 3500);
+  };
+
   const handleShareApp = async () => {
     const shareData = {
       title: 'GKD Melhor Dia',
@@ -625,12 +607,16 @@ export default function App() {
     try {
       if (navigator.share) {
         await navigator.share(shareData);
-      } else {
+      } else if (navigator.clipboard) {
         await navigator.clipboard.writeText(window.location.origin);
-        alert('Link copiado para a área de transferência!');
+        showToast('Link copiado para a área de transferência!');
+      } else {
+        showToast('Compartilhamento indisponível neste navegador.');
       }
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       console.error('Erro ao compartilhar:', err);
+      showToast('Não foi possível compartilhar o link.');
     }
   };
 
@@ -860,7 +846,7 @@ export default function App() {
                   <li>Seu cartão vence no dia <strong className="text-white">15</strong> do mês.</li>
                   <li>Sua fatura fecha (Melhor Dia) no dia <strong className="text-white">5</strong> do mês.</li>
                   <li>Se você comprar no dia <strong className="text-slate-200 font-bold">4</strong>, a compra entra na fatura atual e vence em <strong className="text-white">11 dias</strong>.</li>
-                  <li>Se você comprar no dia <strong className="text-emerald-400 font-bold font-bold">5</strong> (ou depois), ela entra apenas na fatura do mês seguinte, vencendo em <strong className="text-emerald-300 font-bold font-bold">41 dias</strong>!</li>
+                  <li>Se você comprar no dia <strong className="text-emerald-400 font-bold">5</strong> (ou depois), ela entra apenas na fatura do mês seguinte, vencendo em <strong className="text-emerald-300 font-bold">41 dias</strong>!</li>
                 </ul>
               </div>
 
@@ -972,11 +958,27 @@ export default function App() {
                 notifSlots={notifSlots}
                 onSaveNotifSlots={handleSaveNotifSlots}
                 onTestNotification={handleTestNotification}
+                testFeedback={notifFeedback}
               />
             </div>
           </div>
         </div>
       )}
+
+      {/* Toast Notification (Compartilhamento) */}
+      <AnimatePresence>
+        {shareToast && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 20 }}
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-2xl bg-[#18181d] border border-purple-500/40 text-xs font-semibold text-white shadow-2xl flex items-center gap-2 whitespace-nowrap"
+          >
+            <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>{shareToast}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Greeting Popup */}
       <GreetingPopup

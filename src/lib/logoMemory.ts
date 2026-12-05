@@ -1,11 +1,7 @@
 import { db } from './firebase';
-import { 
-  collection, 
-  query, 
-  where, 
-  getDocs, 
-  setDoc, 
-  doc, 
+import {
+  setDoc,
+  doc,
   serverTimestamp,
   getDoc
 } from 'firebase/firestore';

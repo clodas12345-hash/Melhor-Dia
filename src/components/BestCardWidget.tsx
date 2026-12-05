@@ -74,7 +74,6 @@ export const BestCardWidget: React.FC<BestCardWidgetProps> = ({ creditCards, onO
   });
 
   const queryDateObj = React.useMemo(() => parseQueryDateString(queryDate), [queryDate]);
-  const queryDay = queryDateObj.getDate();
   const [isScanning, setIsScanning] = useState(false);
 
   // Trigger scan animation on date change

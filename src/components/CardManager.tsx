@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, Trash2, Edit2, X, AlertCircle, Info, ShieldCheck, MessageCircle, Search, HelpCircle } from 'lucide-react';
+import { Plus, Trash2, Edit2, X, AlertCircle, Info, MessageCircle, Search, HelpCircle } from 'lucide-react';
 import { CreditCard } from '../types';
 import { BankLogo } from './BankLogo';
 import {

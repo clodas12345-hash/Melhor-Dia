@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Sparkles, Calendar, User, X, ArrowRight, Award } from 'lucide-react';
+import { Calendar, User, X, ArrowRight, Award } from 'lucide-react';
 import { CreditCard } from '../types';
 import { BankLogo } from './BankLogo';
 import { GkbLogo } from './GkbLogo';
@@ -22,16 +22,20 @@ export const GreetingPopup: React.FC<GreetingPopupProps> = ({
   creditCards,
   onNameSaved,
 }) => {
-  const [userName, setUserName] = useState<string>(() => {
-    return localStorage.getItem('gkb_user_name') || '';
-  });
-  const [isEditingName, setIsEditingName] = useState<boolean>(() => {
-    return !localStorage.getItem('gkb_user_name');
-  });
+  const readStoredName = () => {
+    try {
+      return localStorage.getItem('gkb_user_name') || '';
+    } catch {
+      return '';
+    }
+  };
+
+  const [userName, setUserName] = useState<string>(() => readStoredName());
+  const [isEditingName, setIsEditingName] = useState<boolean>(() => !readStoredName());
   const [tempName, setTempName] = useState(userName);
 
   useEffect(() => {
-    const saved = localStorage.getItem('gkb_user_name');
+    const saved = readStoredName();
     if (saved) {
       setUserName(saved);
       setTempName(saved);
@@ -46,7 +50,11 @@ export const GreetingPopup: React.FC<GreetingPopupProps> = ({
     if (tempName.trim()) {
       const cleaned = tempName.trim();
       setUserName(cleaned);
-      localStorage.setItem('gkb_user_name', cleaned);
+      try {
+        localStorage.setItem('gkb_user_name', cleaned);
+      } catch {
+        // ignore storage errors in restricted WebViews
+      }
       setIsEditingName(false);
       onNameSaved?.(cleaned);
     }
@@ -64,8 +72,8 @@ export const GreetingPopup: React.FC<GreetingPopupProps> = ({
   const secondCard = sortedCards[1];
 
   // Find when another card yields strictly more days than the current bestCard
-  let daysUntilChange = 1;
-  let nextCardName = secondCard ? secondCard.name : 'Nenhum outro cartão';
+  let daysUntilChange: number | null = null;
+  let nextCardName = '';
 
   if (bestCard && secondCard) {
     for (let d = 1; d <= 60; d++) {
@@ -245,15 +253,19 @@ export const GreetingPopup: React.FC<GreetingPopupProps> = ({
             </div>
 
             {/* When it changes */}
-            <div className="mt-3 pt-3 border-t border-white/10 flex items-center justify-between text-xs text-slate-300">
-              <span className="flex items-center gap-1.5">
-                <Calendar className={`w-3.5 h-3.5 ${cardTheme.accentText}`} />
-                Próxima troca de melhor cartão:
-              </span>
-              <span className="font-bold text-white bg-white/10 px-2 py-0.5 rounded-lg">
-                Em {daysUntilChange} {daysUntilChange === 1 ? 'dia' : 'dias'} ({nextCardName})
-              </span>
-            </div>
+            {creditCards.length > 1 && (
+              <div className="mt-3 pt-3 border-t border-white/10 flex items-center justify-between gap-2 text-xs text-slate-300">
+                <span className="flex items-center gap-1.5">
+                  <Calendar className={`w-3.5 h-3.5 shrink-0 ${cardTheme.accentText}`} />
+                  Próxima troca de melhor cartão:
+                </span>
+                <span className="font-bold text-white bg-white/10 px-2 py-0.5 rounded-lg text-right">
+                  {daysUntilChange !== null
+                    ? `Em ${daysUntilChange} ${daysUntilChange === 1 ? 'dia' : 'dias'} (${nextCardName})`
+                    : 'Mantém liderança'}
+                </span>
+              </div>
+            )}
           </div>
         ) : null}
 
