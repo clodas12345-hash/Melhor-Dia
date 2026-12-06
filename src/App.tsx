@@ -681,7 +681,7 @@ export default function App() {
                     initial={{ opacity: 0, y: 10, scale: 0.95 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                    className="absolute top-full right-0 mt-2 w-64 bg-[#0f0f12] border border-white/10 rounded-2xl shadow-2xl overflow-hidden z-50 py-2"
+                    className="absolute top-full right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] bg-[#0f0f12] border border-white/10 rounded-2xl shadow-2xl overflow-hidden z-50 py-2"
                   >
                     <div className="px-4 py-2 border-b border-white/5 mb-1">
                       <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Ações & Ajuda</p>
@@ -759,7 +759,7 @@ export default function App() {
       </header>
 
       {/* Main Container */}
-      <main className="flex-1 max-w-3xl w-full mx-auto px-4 py-6 flex flex-col items-center">
+      <main className="relative z-0 isolate flex-1 max-w-3xl w-full mx-auto px-4 py-6 flex flex-col items-center">
         <div className="w-full space-y-6">
           
           {/* Centerpiece Panel */}

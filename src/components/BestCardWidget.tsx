@@ -266,7 +266,7 @@ export const BestCardWidget: React.FC<BestCardWidgetProps> = ({ creditCards, onO
 
             {/* Container da Carteira com Altura Dinâmica Garantida (evita colisão de layout) */}
             <div 
-              className="relative w-full transition-all duration-300 select-none"
+              className="relative isolate z-0 w-full transition-all duration-300 select-none"
               style={{ height: `${walletHeight}px` }}
             >
               {displayCardsList.map((card, idx) => {
@@ -278,7 +278,7 @@ export const BestCardWidget: React.FC<BestCardWidgetProps> = ({ creditCards, onO
                 // Profundidade e espaçamento da carteira
                 const translateY = idx * cardStepY;
                 const scale = isActive ? 1 : Math.max(0.88, 1 - (idx * 0.025));
-                const zIndex = 40 - idx;
+                const zIndex = Math.max(1, displayCardsList.length - idx);
                 const opacity = isActive || isHovered ? 1 : Math.max(0.7, 1 - (idx * 0.08));
 
                 return (
