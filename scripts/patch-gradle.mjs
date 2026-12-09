@@ -112,16 +112,3 @@ if (fs.existsSync(resDir) && fs.existsSync(notifFallbackDir)) {
   }
 }
 
-const manifestPath = path.resolve('android/app/src/main/AndroidManifest.xml');
-const drawableIconPath = path.resolve('android/app/src/main/res/drawable/ic_stat_icon_config_sample.png');
-if (fs.existsSync(manifestPath) && fs.existsSync(drawableIconPath)) {
-  let manifestContent = fs.readFileSync(manifestPath, 'utf8');
-  if (!manifestContent.includes('com.google.firebase.messaging.default_notification_icon')) {
-    manifestContent = manifestContent.replace(
-      /<\/application>/,
-      `    <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_icon_config_sample" />\n    </application>`
-    );
-    fs.writeFileSync(manifestPath, manifestContent, 'utf8');
-    console.log('Successfully patched AndroidManifest.xml with default_notification_icon');
-  }
-}

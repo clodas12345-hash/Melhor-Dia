@@ -20,7 +20,6 @@ import { PermissionsWidget } from './components/PermissionsWidget';
 import { ensureAuth, db, auth } from './lib/firebase';
 import { doc, setDoc, onSnapshot } from 'firebase/firestore';
 import { seedInitialLogos } from './lib/logoMemory';
-import { setupPushNotifications } from './lib/push';
 import { App as CapApp } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import {
@@ -137,6 +136,28 @@ export default function App() {
     notifSlotsRef.current = notifSlots;
   }, [notifSlots]);
 
+  const creditCardsRef = useRef<CreditCard[]>(creditCards);
+  useEffect(() => {
+    creditCardsRef.current = creditCards;
+  }, [creditCards]);
+
+  const notifScheduleLockRef = useRef(false);
+
+  const ensureNotificationChannel = async () => {
+    try {
+      await LocalNotifications.createChannel({
+        id: 'gkd_alerta_v2',
+        name: 'Alertas de Melhor Dia',
+        description: 'Notificações diárias para o melhor dia de compra',
+        importance: 4,
+        visibility: 1,
+        vibration: true,
+      });
+    } catch (err) {
+      console.warn('Erro ao criar canal gkd_alerta_v2:', err);
+    }
+  };
+
   const buildMorningNotificationContent = (cards: CreditCard[], targetDate: Date, userNameOverride?: string) => {
     let storedName = '';
     try {
@@ -186,7 +207,15 @@ export default function App() {
     userNameOverride?: string,
     slotsOverride?: NotificationScheduleSlot[]
   ) => {
+    if (notifScheduleLockRef.current) return;
+    notifScheduleLockRef.current = true;
     try {
+      // Nunca chama schedule() sem permissão já concedida (evita ActivityResultLauncher fora de gesto do usuário)
+      const perm = await LocalNotifications.checkPermissions();
+      if (perm.display !== 'granted') return;
+
+      await ensureNotificationChannel();
+
       // Cancela agendamentos diários anteriores (legado 888888, janela antiga 888801..888830 e 3 faixas 888101..888330)
       try {
         const pending = await LocalNotifications.getPending();
@@ -199,7 +228,7 @@ export default function App() {
         if (existingDaily.length > 0) {
           await LocalNotifications.cancel({ notifications: existingDaily });
         }
-      } catch (e) {
+      } catch {
         // ignore
       }
 
@@ -216,11 +245,11 @@ export default function App() {
         largeBody: string;
         summaryText: string;
         smallIcon: string;
+        isExactNotification: boolean;
         schedule: { at: Date; allowWhileIdle: boolean };
-        sound: string;
       }> = [];
 
-      // Agenda os próximos 15 dias para cada um dos até 3 horários ativos (máx. 45 notificações)
+      // Agenda os próximos 7 dias para cada um dos até 3 horários ativos (máx. 21 notificações)
       activeSlots.forEach((slot) => {
         const { hour, minute } = parseNotifTime(slot.time);
         const firstRun = new Date();
@@ -230,24 +259,24 @@ export default function App() {
         }
 
         const slotOffset = (Math.max(0, Math.min(2, slot.id)) + 1) * 100;
-        for (let index = 0; index < 15; index++) {
+        for (let index = 0; index < 7; index++) {
           const targetDate = new Date(firstRun);
           targetDate.setDate(firstRun.getDate() + index);
           const { title, body } = buildMorningNotificationContent(cards, targetDate, userNameOverride);
 
           notificationsToSchedule.push({
             id: 888001 + slotOffset + index,
-            channelId: 'gkd_alerta',
+            channelId: 'gkd_alerta_v2',
             title,
             body,
             largeBody: body,
             summaryText: 'GKD Melhor Dia',
             smallIcon: 'ic_stat_icon_config_sample',
+            isExactNotification: false,
             schedule: {
               at: targetDate,
               allowWhileIdle: true,
             },
-            sound: 'default',
           });
         }
       });
@@ -257,6 +286,8 @@ export default function App() {
       });
     } catch (err) {
       console.warn('Erro ao agendar notificações diárias:', err);
+    } finally {
+      notifScheduleLockRef.current = false;
     }
   };
 
@@ -277,71 +308,64 @@ export default function App() {
     } catch {
       // ignore
     }
-    await scheduleDailyMorningNotification(creditCards, undefined, normalized);
-  };
 
-  // 1 & 2. Ao abrir o app, solicita permissão POST_NOTIFICATIONS (Android 13+), cria o canal e agenda as notificações diárias às 6h
-  useEffect(() => {
-    async function initLocalNotifications() {
-      try {
-        await LocalNotifications.requestPermissions();
-      } catch (err) {
-        console.warn('Erro ao solicitar permissão de LocalNotifications:', err);
+    try {
+      const hasAnyEnabled = normalized.some((s) => s.enabled);
+      if (hasAnyEnabled) {
+        const perm = await LocalNotifications.checkPermissions();
+        if (perm.display !== 'granted') {
+          await LocalNotifications.requestPermissions();
+        }
       }
-
-      try {
-        await LocalNotifications.createChannel({
-          id: 'gkd_alerta',
-          name: 'Alertas de Melhor Dia',
-          description: 'Notificações críticas para o melhor dia de compra',
-          importance: 5,
-          visibility: 1,
-          vibration: true,
-          sound: 'default'
-        });
-      } catch (err) {
-        console.warn('Erro ao criar canal gkd_alerta:', err);
-      }
-
-      await scheduleDailyMorningNotification(creditCards);
+    } catch (err) {
+      console.warn('Erro ao verificar permissão ao salvar horários:', err);
     }
 
-    initLocalNotifications();
+    await scheduleDailyMorningNotification(creditCardsRef.current, undefined, normalized);
+  };
+
+  // Reagenda silenciosamente as notificações após a inicialização da tela, apenas se a permissão já estiver concedida
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      scheduleDailyMorningNotification(creditCardsRef.current);
+    }, 1200);
+
+    return () => clearTimeout(timer);
   }, []);
 
-  // 3 & 4. Função para criar canal e agendar notificação de teste personalizada em 5 segundos
+  // Função para criar canal e agendar notificação de teste personalizada em 5 segundos
   const handleTestNotification = async () => {
     try {
-      await LocalNotifications.requestPermissions();
+      let perm = await LocalNotifications.checkPermissions();
+      if (perm.display !== 'granted') {
+        perm = await LocalNotifications.requestPermissions();
+      }
+      if (perm.display !== 'granted') {
+        setNotifFeedback('Erro: autorize as notificações do app nas configurações do celular.');
+        setTimeout(() => setNotifFeedback(null), 5000);
+        return;
+      }
 
-      await LocalNotifications.createChannel({
-        id: 'gkd_alerta',
-        name: 'Alertas de Melhor Dia',
-        description: 'Notificações críticas para o melhor dia de compra',
-        importance: 5,
-        visibility: 1,
-        vibration: true,
-        sound: 'default'
-      }).catch(() => {});
+      await ensureNotificationChannel();
 
       const uniqueId = Math.floor((Date.now() % 2000000000) + Math.random() * 1000);
-      const { title, body } = buildMorningNotificationContent(creditCards, new Date());
+      const { title, body } = buildMorningNotificationContent(creditCardsRef.current, new Date());
 
       await LocalNotifications.schedule({
         notifications: [
           {
             id: uniqueId,
-            channelId: 'gkd_alerta',
+            channelId: 'gkd_alerta_v2',
             title,
             body,
             largeBody: body,
             summaryText: 'GKD Melhor Dia',
             smallIcon: 'ic_stat_icon_config_sample',
+            isExactNotification: false,
             schedule: {
               at: new Date(Date.now() + 5000),
               allowWhileIdle: true,
             },
-            sound: 'default',
           },
         ],
       });
@@ -453,9 +477,6 @@ export default function App() {
 
     async function initCloudSync() {
       try {
-        // Inicializa Push Notifications
-        setupPushNotifications().catch(err => console.error('Push setup error:', err));
-
         // Inicializa logos conhecidos
         seedInitialLogos();
         

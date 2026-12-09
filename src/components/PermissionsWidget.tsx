@@ -142,15 +142,17 @@ export const PermissionsWidget: React.FC<PermissionsWidgetProps> = ({
     setMicStatus('granted');
 
     try {
-      await LocalNotifications.requestPermissions();
+      const current = await LocalNotifications.checkPermissions();
+      if (current.display !== 'granted') {
+        await LocalNotifications.requestPermissions();
+      }
       await LocalNotifications.createChannel({
-        id: 'gkd_alerta',
+        id: 'gkd_alerta_v2',
         name: 'Alertas de Melhor Dia',
-        description: 'Notificações críticas para o melhor dia de compra',
-        importance: 5,
+        description: 'Notificações diárias para o melhor dia de compra',
+        importance: 4,
         visibility: 1,
         vibration: true,
-        sound: 'default'
       });
     } catch (e) {
       console.warn('LocalNotifications request/channel error:', e);
