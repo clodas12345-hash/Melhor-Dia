@@ -9,10 +9,10 @@ interface GkbLogoProps {
 export const GkbLogo: React.FC<GkbLogoProps> = ({ variant = 'full', className = "" }) => {
   if (variant === 'compact') {
     return (
-      <div className={`relative flex items-center justify-center bg-white rounded-xl overflow-hidden shadow-sm shrink-0 h-10 w-[42px] p-1 ${className}`}>
+      <div className={`relative flex items-center justify-center bg-white rounded-xl overflow-hidden shadow-sm shrink-0 h-10 w-10 p-1 ${className}`}>
         <img 
           src={logoGkdClean} 
-          alt="GKD Mobility" 
+          alt="GKD Mobility - Melhor Dia" 
           className="h-full w-full object-contain"
         />
       </div>
@@ -20,10 +20,10 @@ export const GkbLogo: React.FC<GkbLogoProps> = ({ variant = 'full', className = 
   }
 
   return (
-    <div className={`bg-white rounded-2xl shadow-xl inline-flex items-center justify-center select-none mx-auto overflow-hidden w-full max-w-[210px] aspect-[666/631] p-3 ${className}`}>
+    <div className={`bg-white rounded-2xl shadow-xl inline-flex items-center justify-center select-none mx-auto overflow-hidden w-full max-w-[210px] aspect-square p-2 ${className}`}>
       <img 
         src={logoGkdClean} 
-        alt="GKD Mobility" 
+        alt="GKD Mobility - Melhor Dia" 
         className="w-full h-full object-contain"
       />
     </div>
